@@ -115,6 +115,21 @@ class DeskClient:
     def move(self, x: int, y: int) -> dict[str, Any]:
         return self.request("move", {"x": int(x), "y": int(y)})
 
+    def move_rel(self, dx: int, dy: int, steps: int = 1, delay: float = 0.01) -> dict[str, Any]:
+        return self.request("move_rel", {"dx": int(dx), "dy": int(dy), "steps": int(steps), "delay": float(delay)})
+
+    def mouse_down(self, button: str = "left") -> dict[str, Any]:
+        return self.request("mouse", {"button": button, "action": "down"})
+
+    def mouse_up(self, button: str = "left") -> dict[str, Any]:
+        return self.request("mouse", {"button": button, "action": "up"})
+
+    def key_down(self, keys: str) -> dict[str, Any]:
+        return self.request("key_down", {"keys": keys})
+
+    def key_up(self, keys: str) -> dict[str, Any]:
+        return self.request("key_up", {"keys": keys})
+
     def drag(self, x1: int, y1: int, x2: int, y2: int, **kw: Any) -> dict[str, Any]:
         return self.request("drag", {"x1": int(x1), "y1": int(y1), "x2": int(x2), "y2": int(y2), **kw})
 

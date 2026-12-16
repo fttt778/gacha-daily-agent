@@ -14,6 +14,9 @@
     /foreground  {}                            -> 前台窗口
     /focus       {hwnd}  /minimize {hwnd}  /maximize {hwnd}
     /move        {x, y}
+    /move_rel    {dx, dy, steps?, delay?}      -> 相对移动（游戏转视角）
+    /mouse       {button?, action: down|up}    -> 按住/松开鼠标键
+    /key_down    {keys}  /key_up {keys}        -> 按住/松开按键
     /click       {x, y, button?, clicks?, hold?}
     /drag        {x1, y1, x2, y2, duration?, button?}
     /scroll      {x, y, notches}
@@ -84,6 +87,26 @@ def _dispatch(op: str, params: dict) -> dict:
         if op == "move":
             winput.move(int(params["x"]), int(params["y"]))
             return {"ok": True, "cursor": winput.cursor_pos()}
+        if op == "move_rel":
+            winput.move_rel(
+                int(params.get("dx", 0)), int(params.get("dy", 0)),
+                steps=int(params.get("steps", 1)),
+                step_delay=float(params.get("delay", 0.01)),
+            )
+            return {"ok": True, "cursor": winput.cursor_pos()}
+        if op == "mouse":
+            btn = params.get("button", "left")
+            if params.get("action") == "down":
+                winput.mouse_down(btn)
+            else:
+                winput.mouse_up(btn)
+            return {"ok": True}
+        if op == "key_down":
+            winput.key_down(str(params["keys"]))
+            return {"ok": True}
+        if op == "key_up":
+            winput.key_up(str(params["keys"]))
+            return {"ok": True}
         if op == "click":
             winput.click(
                 int(params["x"]), int(params["y"]),

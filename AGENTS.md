@@ -23,4 +23,8 @@
 - 默认不执行消耗/不可逆操作：声骸强化/合成/改属性、驱动盘拆解、活动商店兑换、充值/邀请类活动。
 - 每次执行结果写入 `state/runs.json`，可用 `history` 查。
 - ok-ww 由 `gacha_agent.okww_config` 包装配置启动，locale 固定 `zh_CN`，以注册简中活动任务。
+- 需要操作由管理员启动的游戏时，ok-ww 服务本身也必须是管理员权限（`scripts/start_okww_elevated.py` 以 RunAs 拉起）。
+- 活动长流程（如 3.8「第二索拉：未名之梦」）在跑之前先 `python -m gacha_agent.cli patch ok-ww` 检查本地补丁，
+  有 `pending` 就 `--apply` 并 `reload_tasks` 再跑；补丁定义在 `gacha_agent/okww_patches.py`。
+- 活动长流程每轮结束后核对「限时奖励 x/14」「常驻奖励 x/15」，用户目标通常是把含星声的限时奖励拿满。
 - 测试：`python -m unittest discover -s tests -v`（引擎不在线时联机测试自动跳过）。

@@ -53,7 +53,8 @@ Agent 驱动的《鸣潮》/《绝区零》日常与限时活动自动化。
 | 自研 WuwaDaily | 端到端 16s：解析 5 条任务行 → 领取 → 返回大世界 |
 | ActionGuard | 过期信封拒绝、破坏性拒绝、F2/ESC 差分校验 changed 0.94、DeskDive 客户端 6 工具可用 |
 | DeskDive v0.1.1 | `doctor --json` 抓屏/输入/显示器全部 ok；普通权限能观察鸣潮窗口，但按键进不了高权限游戏（UIPI），需以管理员运行 |
-| 单元测试 | 29 项通过（5 项联机测试在引擎未运行时跳过） |
+| ok-ww 3.8 GalGame | 打上 8 处本地补丁后，从活动首页「继续旅程」跑到 12/03 结局；限时奖励 14/14 拿满（星声），常驻 12/15 |
+| 单元测试 | 33 项通过（5 项联机测试在引擎未运行时跳过） |
 
 **未完成的部分**：鸣潮日常里的刷本项（消耗结晶波片、梦魇聚落、击败怒涛级敌人）还需要战斗/副本导航，目前只做了「读活跃度 + 领奖励 + 宝箱」；绝区零一侧还没接入自研 Eyes 流程。复杂战斗建议继续交给 ok-ww 的 AutoCombat 触发任务。
 
@@ -104,6 +105,27 @@ python -m gacha_agent.cli run plan
 
 注意：ok-ww 任务要操作由管理员启动的游戏时，ok-ww 进程本身也必须是管理员权限（`scripts/start_okww_elevated.py` 用于以高权限启动它）。
 
+### 活动长流程：3.8「第二索拉：未名之梦」（GalGame）
+
+这是目前跑通过的最长活动流程，走 ok-ww 的 `GalGameTask`：
+
+```powershell
+python -m gacha_agent.cli patch ok-ww            # 只读检查 8 处本地补丁的状态
+python -m gacha_agent.cli patch ok-ww --apply    # 幂等写入；首次会把原文件备份为 GalGameTask.py.bak
+python -m gacha_agent.cli run wuwa GalGameTask   # 从活动首页或当前旅程开始，跑到结局并领奖
+```
+
+本机实测 ok-ww v3.8.31 原版会在以下界面停下，补丁定义在 `gacha_agent/okww_patches.py`：
+
+- 属性提升弹窗被「倍速播放」分支吞掉 → 优先点「确定」
+- 属性检定需要先点选项看成功率、再点一次确认、最后点「完成」
+- 学院手册 / 学生证页面不被识别 → 能领奖并关闭
+- 地图红点误匹配左下角属性面板（人气/知识等）→ 跳过该区域
+- OCR 把「特别委托」识别成繁体「特別委托」→ 两种都认
+- 日程页右下角按钮文字是活动名而不是「外出」→ 同样点进去
+
+跑完一轮后看日志里的 `奖励进度 {'限时奖励': '14/14', '常驻奖励': '12/15'}`；含星声的限时奖励 14/14 即目标达成。剩余常驻项为「最终考察」「卡提希娅相伴结局」「长离相伴结局」，不含星声。
+
 ## 活动识别
 
 `gacha_agent/knowledge/*.json` 保存两个游戏的任务说明、配置项、活动原型（机制、引擎映射、fallback）。`gacha-agent events <game> --text "<活动页 OCR 文本>"` 会识别活动名并映射到引擎任务或给出 agent 交互方案。新活动出现时只更新知识库，不改代码。
@@ -122,6 +144,7 @@ gacha-daily-agent/
 │   ├── deskdive.py       # 可选 DeskDive stdio MCP 客户端
 │   ├── wuwa_guide.py     # 鸣潮界面识别与导航
 │   ├── wuwa_daily.py     # 鸣潮日常状态机
+│   ├── okww_patches.py   # ok-ww GalGameTask 本地补丁（幂等、可检查）
 │   ├── mcp_client.py     # Streamable HTTP MCP 客户端
 │   ├── okww.py / zzz.py  # 引擎适配器（可选）
 │   ├── planner.py / runner.py / state.py / config.py

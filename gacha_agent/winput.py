@@ -54,6 +54,40 @@ def move(x: int, y: int, settle: float = 0.05) -> None:
     time.sleep(settle)
 
 
+def move_rel(dx: int, dy: int, steps: int = 1, step_delay: float = 0.01) -> None:
+    """相对移动鼠标（产生 mouse_event 移动事件，游戏读取视角旋转用这个）。"""
+    steps = max(1, int(steps))
+    for _ in range(steps):
+        user32.mouse_event(0x0001, int(dx), int(dy), 0, 0)  # MOUSEEVENTF_MOVE
+        if step_delay:
+            time.sleep(step_delay)
+
+
+_BUTTONS = {
+    "left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+    "right": (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+    "middle": (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+}
+
+
+def mouse_down(button: str = "left") -> None:
+    user32.mouse_event(_BUTTONS.get(button, _BUTTONS["left"])[0], 0, 0, 0, 0)
+
+
+def mouse_up(button: str = "left") -> None:
+    user32.mouse_event(_BUTTONS.get(button, _BUTTONS["left"])[1], 0, 0, 0, 0)
+
+
+def key_down(keys: str) -> None:
+    for p in keys.split("+"):
+        user32.keybd_event(_vk(p), 0, 0, 0)
+
+
+def key_up(keys: str) -> None:
+    for p in reversed(keys.split("+")):
+        user32.keybd_event(_vk(p), 0, KEYEVENTF_KEYUP, 0)
+
+
 def click(x: int, y: int, button: str = "left", clicks: int = 1, hold: float = 0.05) -> None:
     move(x, y)
     down, up = {

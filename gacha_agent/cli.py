@@ -249,6 +249,17 @@ def cmd_wuwa_state(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_patch(args: argparse.Namespace) -> int:
+    """给 ok-ww 引擎打本地补丁（默认只检查；--apply 才写入）。"""
+    from . import okww_patches
+
+    if args.apply:
+        _print_json(okww_patches.apply(check_only=False))
+    else:
+        _print_json(okww_patches.status())
+    return 0
+
+
 # --------------------------------------------------------------------------- 解析器
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gacha-agent", description="Agent 驱动的鸣潮/绝区零日常与活动自动化编排层")
@@ -341,6 +352,11 @@ def build_parser() -> argparse.ArgumentParser:
     ws = sub.add_parser("wuwa-state", help="识别鸣潮当前画面状态")
     ws.add_argument("--focus", default="鸣潮")
     ws.set_defaults(func=cmd_wuwa_state)
+
+    pt = sub.add_parser("patch", help="给 ok-ww 引擎的 GalGameTask 打本地补丁（默认只检查；--apply 写入，幂等）")
+    pt.add_argument("engine", choices=["ok-ww"], nargs="?", default="ok-ww")
+    pt.add_argument("--apply", action="store_true", help="真正写入补丁（不传则只输出每个补丁的状态）")
+    pt.set_defaults(func=cmd_patch)
     return p
 
 
