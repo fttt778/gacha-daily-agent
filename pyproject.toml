@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gacha-daily-agent"
+version = "0.1.0"
+description = "Agent 驱动的《鸣潮》/《绝区零》日常与限时活动自动化编排层（封装 ok-ww 与绝区零一条龙）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+gacha-agent = "gacha_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["gacha_agent*"]
+
+[tool.setuptools.package-data]
+gacha_agent = ["knowledge/*.json"]

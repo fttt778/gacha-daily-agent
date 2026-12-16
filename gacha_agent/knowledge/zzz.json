@@ -1,0 +1,71 @@
+{
+  "game": "zzz",
+  "display_name": "绝区零",
+  "engine": "zzz-od",
+  "sources": [
+    "https://github.com/OneDragon-Anything/ZenlessZoneZero-OneDragon (v2.6.2 源码，2026-12-16 读取 list_applications / list_mcp_usage_guides)",
+    "https://zenless.hoyoverse.com/m/zh-cn/news/167559 (3.4 版本「长日终尽」更新公告，2026-12-02)"
+  ],
+  "reset_time": "每日 04:00（服务器时间），周常每周一 04:00",
+  "applications": {
+    "redemption_code": {"title": "兑换码", "kind": "daily", "summary": "逐个输入并领取兑换码奖励，无消耗。"},
+    "email": {"title": "邮件", "kind": "daily", "summary": "自动领取游戏内未读邮件奖励。"},
+    "daily_signin": {"title": "每日签到", "kind": "daily", "summary": "代理运行所选具体签到应用：吼吼饼铺、卦象集录、刮刮卡。"},
+    "random_play": {"title": "录像店营业", "kind": "daily", "summary": "录像店日常经营（宣传/营业/结算），产出菲林与丁尼。"},
+    "coffee": {"title": "咖啡店", "kind": "daily", "summary": "每日免费点单 1 杯咖啡，恢复电量并给增益；每日 04:00 重置。"},
+    "charge_plan": {"title": "体力刷本", "kind": "daily", "summary": "按计划消耗电量刷训练副本（实战模拟室/区域巡防/专业挑战室/恶名狩猎-深度追猎），支持合成电池、储蓄电量。"},
+    "engagement_reward": {"title": "活跃度奖励", "kind": "daily", "summary": "领取快捷手册-日常的活跃度奖励。"},
+    "city_fund": {"title": "丽都城募", "kind": "daily", "summary": "领取成长任务/等级回馈奖励（含每日刷新任务）。"},
+    "ridu_weekly": {"title": "丽都周纪（领奖）", "kind": "daily", "summary": "领取周纪的积分/奖励。"},
+    "notorious_hunt": {"title": "恶名狩猎", "kind": "weekly", "summary": "每周 3 次免费奖励的高难狩猎本，不耗电量。"},
+    "lost_void": {"title": "迷失之地", "kind": "weekly", "summary": "零号空洞周限肉鸽玩法，与枯萎之都共享每周奖励次数。"},
+    "withered_domain": {"title": "枯萎之都", "kind": "weekly", "summary": "零号空洞周限肉鸽副本，与迷失之地共享每周奖励次数。"},
+    "hollow_eval_speed": {"title": "零号业绩速刷", "kind": "weekly", "summary": "固定路线速刷零号业绩；会使周期丁尼总量减少。"},
+    "shiyu_defense": {"title": "式舆防卫战", "kind": "biweekly", "summary": "剧变节点双周刷新奖励的终局防守战。"},
+    "intel_board": {"title": "情报板", "kind": "daily", "summary": "刷新/筛选动态情报板代行委托（恶名狩猎/专业挑战室），代行不耗自身电量。"},
+    "suibian_temple": {"title": "随便观", "kind": "daily", "summary": "澄辉坪经营玩法自动化（游历/制造/售卖/派驻），消耗玩法自有资源。"},
+    "world_patrol": {"title": "锄大地", "kind": "optional", "summary": "按路线跑图清怪、开传送点，无体力消耗、耗时长。"},
+    "life_on_line": {"title": "真·拿命验收（即将移除）", "kind": "optional", "summary": "重复挑战推进游戏时间，主要用于过夜。"},
+    "drive_disc_dismantle": {"title": "驱动盘拆解", "kind": "destructive", "summary": "按配置批量分解驱动盘，不可逆；默认不自动执行。"},
+    "notify": {"title": "通知", "kind": "service", "summary": "应用运行结果通知发送，非玩法。"}
+  },
+  "daily_plan": ["coffee", "random_play", "daily_signin", "email", "engagement_reward", "city_fund", "ridu_weekly", "charge_plan"],
+  "weekly_plan": ["notorious_hunt", "lost_void", "shiyu_defense", "suibian_temple"],
+  "archetypes": [
+    {
+      "id": "login_signin",
+      "label": "登录/累计登录（特别访客、惊喜派送中、星途赴约）",
+      "match": ["登录", "累计登录", "特别访客", "派送", "星途赴约"],
+      "mechanism": "版本活动页里点击即可领取；累计登录类按天计数（如 7 天），每天登录一次自动累加，部分需要手动点领取。",
+      "automation": "无专用引擎应用。agent 打开活动页逐个点击领取，OCR 识别「已领取/可领取/剩余 X 天」。",
+      "engine_task": null
+    },
+    {
+      "id": "limited_reward_missions",
+      "label": "限时奖励任务（戏梦不知归处等）",
+      "match": ["限时奖励", "不知归处", "任务", "奖励任务", "菲林"],
+      "mechanism": "活动期间完成一组指定任务（登录、消耗电量、完成委托、战斗等）累积进度，按阶段领取菲林/材料/邦布等奖励。",
+      "automation": "多数任务会被日常一条龙顺带完成；跑完日常后打开活动页统一领取。",
+      "engine_task": null,
+      "fallback": "agent 读活动任务列表，把未完成项映射到引擎已有应用（如 charge_plan/notorious_hunt），完成后回活动页领取。"
+    },
+    {
+      "id": "version_event_combat",
+      "label": "版本主题活动/战斗关",
+      "match": ["活动", "挑战", "战斗", "关卡", "潜能预演"],
+      "mechanism": "独立活动入口，含剧情关与挑战关，通关得活动代币/积分换奖励。",
+      "automation": "zzz-od 2.6.2 未内置通用活动任务；可用 run_operation 运行自动战斗 operation 或由 agent 用 click_game/key_tap 驱动。",
+      "engine_task": null,
+      "fallback": "agent 用 analyze_screen 读屏→click_game 进入→战斗交给自动战斗 operation。"
+    },
+    {
+      "id": "referral_promo",
+      "label": "拉新/邀请/充值类（回归丽都、点映返礼）",
+      "match": ["邀请", "回归", "充值", "点映返礼", "累计充值"],
+      "mechanism": "依赖外部账号行为或付费，不属于可自动化的日常。",
+      "automation": "跳过。",
+      "engine_task": null,
+      "skip": true
+    }
+  ]
+}

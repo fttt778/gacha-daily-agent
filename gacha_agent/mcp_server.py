@@ -1,0 +1,294 @@
+"""gacha-agent 的 MCP stdio 服务：把编排层暴露给任意支持 MCP 的 agent（如 DSH / Claude / Cursor）。
+
+协议：换行分隔的 JSON-RPC 2.0（MCP stdio 传输）。只依赖标准库。
+
+启动：
+    python -m gacha_agent.mcp_server
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+from . import __version__
+from .config import Config
+from .okww import OkWwAdapter
+from .planner import build_daily_plan, load_knowledge, plan_events
+from .runner import Runner
+from .state import StateStore
+from .zzz import ZzzAdapter
+
+PROTOCOL_VERSION = "2025-03-26"
+
+
+def _tool_specs() -> list[dict[str, Any]]:
+    return [
+        {
+            "name": "gacha_status",
+            "description": "查看两个引擎（ok-ww 鸣潮 / 绝区零一条龙）的连接状态、已注册任务/应用与今日执行记录。只读。",
+            "inputSchema": {"type": "object", "properties": {}},
+        },
+        {
+            "name": "gacha_plan",
+            "description": "生成今日日常/周常执行计划（不执行）。周一自动包含周常；破坏性操作默认跳过。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "games": {"type": "string", "description": "逗号分隔：wuwa,zzz（默认两者）"},
+                    "weekly": {"type": "boolean", "description": "是否包含周常；省略则仅周一包含"},
+                },
+            },
+        },
+        {
+            "name": "gacha_run_plan",
+            "description": "执行今日计划：依次运行引擎里的日常/周常任务，记录到本地状态并幂等跳过当日已完成项。会操作游戏。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "games": {"type": "string", "description": "逗号分隔：wuwa,zzz"},
+                    "force": {"type": "boolean", "description": "忽略今日已完成记录强制重跑"},
+                    "dry_run": {"type": "boolean", "description": "只返回计划不执行"},
+                    "weekly": {"type": "boolean"},
+                },
+            },
+        },
+        {
+            "name": "gacha_run_task",
+            "description": "运行单个任务：game=wuwa 时 task 可为 ok-ww 任务 ID/类名/名称（如 DailyTask、GalGameTask）；game=zzz 时为应用 ID（如 coffee、charge_plan、notorious_hunt）。会操作游戏。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "game": {"type": "string", "enum": ["wuwa", "zzz"]},
+                    "task": {"type": "string"},
+                    "timeout": {"type": "number", "description": "秒，默认 1800"},
+                },
+                "required": ["game", "task"],
+            },
+        },
+        {
+            "name": "gacha_tasks",
+            "description": "列出引擎已注册的任务/应用。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"game": {"type": "string", "enum": ["wuwa", "zzz"]}},
+                "required": ["game"],
+            },
+        },
+        {
+            "name": "gacha_knowledge",
+            "description": "输出活动/机制知识库：任务说明、配置项、活动原型（机制、引擎映射、fallback）。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"game": {"type": "string", "enum": ["wuwa", "zzz"]}},
+            },
+        },
+        {
+            "name": "gacha_events",
+            "description": "活动识别：输入活动页 OCR 文本（或传 screenshot 由 ZZZ 后端离线 OCR），识别活动名与活动原型，给出引擎任务映射或 agent 交互方案。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "game": {"type": "string", "enum": ["wuwa", "zzz"]},
+                    "text": {"type": "string", "description": "活动页 OCR 文本"},
+                    "screenshot": {"type": "string", "description": "截图路径（仅 zzz：调用后端 analyze_screen 离线 OCR）"},
+                },
+                "required": ["game"],
+            },
+        },
+        {
+            "name": "gacha_start_engine",
+            "description": "启动引擎的本地 MCP 服务：ok-ww / zzz-od / all。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"engine": {"type": "string", "enum": ["ok-ww", "zzz-od", "all"]}},
+                "required": ["engine"],
+            },
+        },
+        {
+            "name": "gacha_stop",
+            "description": "请求停止：ok-ww 退出服务进程；zzz-od 发出停止运行信号。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"engine": {"type": "string", "enum": ["ok-ww", "zzz-od", "all"]}},
+                "required": ["engine"],
+            },
+        },
+        {
+            "name": "gacha_history",
+            "description": "查看某日执行记录（默认今天）。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"}},
+            },
+        },
+    ]
+
+
+class GachaMcpServer:
+    def __init__(self, cfg: Config | None = None) -> None:
+        self.cfg = cfg or Config.load()
+
+    # ------------------------------------------------------------------ 工具实现
+    def call(self, name: str, args: dict[str, Any]) -> Any:
+        cfg = self.cfg
+        if name == "gacha_status":
+            return Runner(cfg).status()
+        if name == "gacha_plan":
+            games = [g for g in str(args.get("games", "wuwa,zzz")).split(",") if g]
+            weekly = args.get("weekly")
+            return build_daily_plan(cfg, games=games, include_weekly=weekly).to_dict()
+        if name == "gacha_run_plan":
+            games = [g for g in str(args.get("games", "wuwa,zzz")).split(",") if g]
+            weekly = args.get("weekly")
+            plan = build_daily_plan(cfg, games=games, include_weekly=weekly)
+            if args.get("dry_run"):
+                return plan.to_dict()
+            logs: list[str] = []
+            runner = Runner(cfg, on_event=logs.append)
+            result = runner.run_plan(plan, force=bool(args.get("force")))
+            result["log"] = logs
+            return result
+        if name == "gacha_run_task":
+            game = args.get("game")
+            task = args.get("task")
+            timeout = float(args.get("timeout", 1800))
+            if game == "wuwa":
+                runner = Runner(cfg)
+                found = runner.okww.find_task(task)
+                if not found:
+                    return {"status": "failed", "error": f"ok-ww 未注册任务：{task}"}
+                from .planner import Step
+
+                step = Step("wuwa", "manual", "ok-ww", found["task_id"], str(found.get("name")), timeout=timeout)
+            elif game == "zzz":
+                from .planner import Step
+
+                step = Step("zzz", "manual", "zzz-od", task, task, timeout=timeout)
+            else:
+                return {"status": "failed", "error": f"未知游戏：{game}"}
+            logs: list[str] = []
+            runner = Runner(cfg, on_event=logs.append)
+            result = runner.run_step(step, force=True)
+            result["log"] = logs
+            return result
+        if name == "gacha_tasks":
+            if args.get("game") == "wuwa":
+                return OkWwAdapter(cfg).list_tasks()
+            return ZzzAdapter(cfg).list_apps_compact()
+        if name == "gacha_knowledge":
+            game = args.get("game")
+            if game in ("wuwa", "zzz"):
+                return load_knowledge(cfg, game)
+            return {"wuwa": load_knowledge(cfg, "wuwa"), "zzz": load_knowledge(cfg, "zzz")}
+        if name == "gacha_events":
+            game = args.get("game", "wuwa")
+            text = args.get("text", "") or ""
+            if args.get("screenshot") and game == "zzz":
+                ocr = ZzzAdapter(cfg).analyze_screen(screenshot=args["screenshot"])
+                texts = [item.get("text", "") for item in ocr.get("ocr_texts", []) if isinstance(item, dict)]
+                text = "\n".join(texts)
+            result = plan_events(game, text, cfg)
+            result["ocr_text"] = text
+            return result
+        if name == "gacha_start_engine":
+            engine = args.get("engine", "all")
+            out: dict[str, Any] = {}
+            if engine in ("ok-ww", "all"):
+                out["ok-ww"] = OkWwAdapter(cfg).start_server()
+            if engine in ("zzz-od", "all"):
+                out["zzz-od"] = ZzzAdapter(cfg).start_server()
+            return out
+        if name == "gacha_stop":
+            engine = args.get("engine", "all")
+            out = {}
+            if engine in ("ok-ww", "all"):
+                out["ok-ww"] = OkWwAdapter(cfg).stop_server()
+            if engine in ("zzz-od", "all"):
+                try:
+                    out["zzz-od"] = ZzzAdapter(cfg).stop_run()
+                except Exception as exc:  # noqa: BLE001
+                    out["zzz-od"] = {"ok": False, "detail": str(exc)}
+            return out
+        if name == "gacha_history":
+            return StateStore(cfg.state_dir).day_summary(args.get("date"))
+        raise KeyError(name)
+
+    # ------------------------------------------------------------------ JSON-RPC
+    def handle(self, msg: dict[str, Any]) -> dict[str, Any] | None:
+        method = msg.get("method")
+        msg_id = msg.get("id")
+        if method == "initialize":
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {"tools": {"listChanged": False}},
+                    "serverInfo": {"name": "gacha-daily-agent", "version": __version__},
+                    "instructions": (
+                        "鸣潮/绝区零日常与活动编排层。先 gacha_status 看引擎是否在线，"
+                        "gacha_plan 生成今日计划，gacha_run_plan 执行；活动页文本用 gacha_events 识别活动类型与执行方案。"
+                    ),
+                },
+            }
+        if method == "notifications/initialized" or msg_id is None:
+            return None
+        if method == "tools/list":
+            return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": _tool_specs()}}
+        if method == "ping":
+            return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
+        if method == "tools/call":
+            params = msg.get("params") or {}
+            name = params.get("name", "")
+            args = params.get("arguments") or {}
+            try:
+                result = self.call(name, args)
+                text = json.dumps(result, ensure_ascii=False, indent=2)
+                return {
+                    "jsonrpc": "2.0",
+                    "id": msg_id,
+                    "result": {"content": [{"type": "text", "text": text}], "isError": False},
+                }
+            except KeyError:
+                return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"未知工具：{name}"}}
+            except Exception as exc:  # noqa: BLE001
+                return {
+                    "jsonrpc": "2.0",
+                    "id": msg_id,
+                    "result": {
+                        "content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}],
+                        "isError": True,
+                    },
+                }
+        return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"未知方法：{method}"}}
+
+    def serve(self, stdin=None, stdout=None) -> int:
+        stdin = stdin or sys.stdin
+        stdout = stdout or sys.stdout
+        try:
+            stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+        for line in stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            resp = self.handle(msg)
+            if resp is not None:
+                stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                stdout.flush()
+        return 0
+
+
+def main() -> int:
+    return GachaMcpServer().serve()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

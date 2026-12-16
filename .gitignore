@@ -1,0 +1,17 @@
+# 运行时产物与本地引擎（体积大，不入库）
+engines/
+logs/
+state/
+screenshots/
+.debug/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.venv-*/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+config.json
+.env
+*.log

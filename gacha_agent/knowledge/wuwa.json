@@ -1,0 +1,136 @@
+{
+  "game": "wuwa",
+  "display_name": "鸣潮",
+  "engine": "ok-ww",
+  "sources": [
+    "https://github.com/ok-oldking/ok-wuthering-waves (v3.8.31 任务源码 src/task/*.py，2026-12-16 读取)",
+    "https://mc.kurogames.com/main/news/detail/5779 (3.8 版本内容说明，2026-11-12)",
+    "https://ngabbs.com/read.php?tid=48107392 (4.0 版本更新维护预告，2026-12-14)"
+  ],
+  "reset_time": "每日 04:00（服务器时间），周常每周一 04:00",
+  "tasks": {
+    "DailyTask": {
+      "task_id": "src.task.DailyTask.DailyTask",
+      "title": "每日任务",
+      "kind": "daily",
+      "summary": "登录、领月卡、按配置清结晶波片、领日常活跃度奖励。配置项 Which to Farm（刷什么）、Which Tacet Suppression to Farm、Which Forgery Challenge to Farm、Material Selection、Farm Nightmare Nest for Daily Echo、Use Echo Box for Daily Echo、Additional Tasks to Run After Daily Task。",
+      "config_keys": ["Which to Farm", "Which Tacet Suppression to Farm", "Which Forgery Challenge to Farm", "Material Selection", "Farm Nightmare Nest for Daily Echo", "Use Echo Box for Daily Echo", "Additional Tasks to Run After Daily Task"],
+      "requires": ["游戏已登录并处于大世界或可恢复画面", "简体中文/英文界面（培养目标仅简中）"],
+      "notes": "支持任务支持项 Tacet Suppression / Forgery Challenge / Simulation Challenge / Cultivation Target。不补充体力、不使用双倍领取。"
+    },
+    "GalGameTask": {
+      "task_id": "src.task.GalGameTask.GalGameTask",
+      "title": "3.8 GalGame（第二索拉：未名之梦）",
+      "kind": "activity",
+      "summary": "从「第二索拉：未名之梦」活动页开始，推进学期并领取可用活动奖励。仅支持简体中文。",
+      "config_keys": [],
+      "requires": ["游戏语言简体中文", "活动「第二索拉：未名之梦」开放中", "停在活动主界面（活动页）"],
+      "notes": "内置课程表 COURSES、外出地点 OUTINGS 与期末答案 EXAM_ANSWERS，属于 ok-ww 已适配的版本活动。活动结束后该任务可能被上游更新替换。"
+    },
+    "RahaiBlocksTask": {
+      "task_id": "src.task.RahaiBlocksTask.RahaiBlocksTask",
+      "title": "3.8 拉海洛方块·逆转",
+      "kind": "activity",
+      "summary": "从活动关卡列表开始，挑战所有已解锁且未通关的关卡。保持简体中文 PC 客户端在前台。",
+      "config_keys": [],
+      "requires": ["游戏语言简体中文", "活动开放中（3.8 期间 2026-11-19 ~ 2026-12-03）", "停在活动关卡列表"],
+      "notes": "方块解谜玩法，ok-ww 用棋盘识别 + 落点搜索（rahai_blocks.py）自动通关。"
+    },
+    "GardenTask": {
+      "task_id": "src.task.GardenTask.GardenTask",
+      "title": "自动周常乐园",
+      "kind": "weekly",
+      "summary": "识别并点击乐园中的可执行操作直到任务被停止。",
+      "config_keys": [],
+      "requires": ["乐园入口可见"],
+      "notes": "周常，安排在周一执行。"
+    },
+    "FarmEchoTask": {"task_id": "src.task.FarmEchoTask.FarmEchoTask", "title": "Farm 4C Echo", "kind": "farm", "summary": "进入副本或传送到 Boss 后刷 4C 声骸。", "config_keys": [], "requires": ["在副本内或已传送到 Boss"], "notes": ""},
+    "NightmareNestTask": {"task_id": "src.task.NightmareNestTask.NightmareNestTask", "title": "梦魇聚落", "kind": "farm", "summary": "自动刷全部梦魇聚落（不消耗体力）。", "config_keys": [], "requires": [], "notes": ""},
+    "TacetTask": {"task_id": "src.task.TacetTask.TacetTask", "title": "无音区", "kind": "farm", "summary": "刷所选无音区直到体力耗尽。", "config_keys": [], "requires": ["可传送 (F2)"], "notes": ""},
+    "ForgeryTask": {"task_id": "src.task.ForgeryTask.ForgeryTask", "title": "凝素领域", "kind": "farm", "summary": "刷所选凝素领域。", "config_keys": [], "requires": ["可传送 (F2)"], "notes": ""},
+    "SimulationTask": {"task_id": "src.task.SimulationTask.SimulationTask", "title": "模拟领域", "kind": "farm", "summary": "刷所选模拟领域。", "config_keys": [], "requires": ["可传送 (F2)"], "notes": ""},
+    "CultivationTask": {"task_id": "src.task.CultivationTask.CultivationTask", "title": "培养目标刷取", "kind": "farm", "summary": "按索拉指南「培养目标」刷共鸣者突破/技能材料与声骸。", "config_keys": [], "requires": ["简体中文", "游戏中已设置培养目标"], "notes": "技能升级材料每周仅 3 次奖励。"},
+    "MergeEchoTask": {"task_id": "src.task.MergeEchoTask.MergeEchoTask", "title": "批量合成声骸", "kind": "echo", "summary": "合成被标记丢弃的声骸。", "config_keys": [], "requires": [], "notes": "会改动物品，默认不自动执行。"},
+    "EnhanceEchoTask": {"task_id": "src.task.EnhanceEchoTask.EnhanceEchoTask", "title": "批量强化声骸", "kind": "echo", "summary": "按筛选批量强化声骸。", "config_keys": [], "requires": ["中文语言"], "notes": "消耗养成资源，默认不自动执行。"},
+    "ChangeEchoTask": {"task_id": "src.task.ChangeEchoTask.ChangeEchoTask", "title": "批量改声骸主属性", "kind": "echo", "summary": "批量修改声骸主属性。", "config_keys": [], "requires": ["简体中文"], "notes": "消耗道具，默认不自动执行。"},
+    "MultiAccountDailyTask": {"task_id": "src.task.MultiAccountDailyTask.MultiAccountDailyTask", "title": "多账号每日", "kind": "daily", "summary": "按账号卡顺序切换账号并执行每日任务。", "config_keys": [], "requires": ["已配置多账号"], "notes": ""},
+    "RedeemCodeTask": {"task_id": "src.task.RedeemCodeTask.RedeemCodeTask", "title": "兑换码", "kind": "daily", "summary": "兑换当前有效的直播兑换码。", "config_keys": [], "requires": [], "notes": "仅在代码未过期时注册。"}
+  },
+  "triggers": {
+    "AutoCombatTask": "自动战斗（深渊、大世界、活动战斗关）——随游戏运行常驻，不单独运行",
+    "AutoPickTask": "自动拾取",
+    "AutoLoginTask": "自动登录",
+    "AutoDialogTask": "自动跳过剧情对话",
+    "FastTravelTask": "自动传送",
+    "MouseResetTask": "防止游戏把鼠标吸走"
+  },
+  "archetypes": [
+    {
+      "id": "simulation_raising",
+      "label": "模拟养成/休闲叙事（第二索拉系列）",
+      "match": ["第二索拉", "未名之梦", "模拟养成", "校园生活"],
+      "engine_task": "GalGameTask",
+      "mechanism": "以周为单位规划日程、上课/打工提升属性、周末外出触发事件，最后参加期末考试。活动页内有「限时奖励」「常驻奖励」两页奖励进度（如 0/14）。",
+      "automation": "ok-ww 的 3.8 GalGame 任务已内建课程表、外出列表与答案表，从活动页启动即可推进学期并领奖。",
+      "fallback": "若引擎未注册该任务：agent 用 analyze_screen 识别「第二索拉」活动页，点击课程/行动按钮推进，每轮后核对奖励进度数字。"
+    },
+    {
+      "id": "puzzle_board",
+      "label": "棋盘/方块解谜（拉海洛方块系列）",
+      "match": ["拉海洛方块", "方块", "逆转", "消除"],
+      "engine_task": "RahaiBlocksTask",
+      "mechanism": "限时关卡列表，每关有解锁状态与「进行中 x/y」进度；在棋盘上放置方块、凑满整行消除，部分版本加入旋转。",
+      "automation": "ok-ww 的 RahaiBlocksTask 读取棋盘（rahai_blocks.read_board）并搜索落点，自动挑战所有已解锁未通关关卡。",
+      "fallback": "引擎无对应任务时：agent 逐步截图→识别棋盘→选择落点，通关后回关卡列表核对状态。"
+    },
+    {
+      "id": "daily_commission",
+      "label": "限时委托/每日任务（呜呜企划系列）",
+      "match": ["呜呜企划", "限时委托", "每日任务", "邮币", "委托"],
+      "mechanism": "活动期间每天完成若干指定小任务获得活动代币，代币在活动商店兑换奖励；每日刷新，错过不可补。",
+      "automation": "先跑 DailyTask 清日常；活动内每日任务通常与日常玩法重叠，跑完日常后到活动页领取代币并兑换。",
+      "fallback": "agent 在活动页逐项查看任务列表，按「前往」跳转完成，再回活动页点「领取」「兑换」。"
+    },
+    {
+      "id": "combat_challenge",
+      "label": "限时战斗活动（梦野寻奇/悲鸣行动等）",
+      "match": ["战斗活动", "寻奇", "悲鸣行动", "战斗学位", "挑战", "无音危机"],
+      "mechanism": "进入活动专属关卡，按波次清怪，累计积分/星数领取分档奖励；部分有关卡 buff 或试用角色。",
+      "automation": "ok-ww 常驻 AutoCombatTask 负责自动战斗；agent 负责从活动页进入关卡、结算后领奖、逐档核对。",
+      "fallback": "纯战斗关可交给 AutoCombat；有特殊机制的（护送/限时/特殊胜利条件）由 agent 读关卡说明后决策。"
+    },
+    {
+      "id": "signin_login",
+      "label": "签到/累计登录（昔梦赠礼/群星赠礼等）",
+      "match": ["赠礼", "签到", "累计登录", "登录"],
+      "mechanism": "活动期间每日登录或累计登录 N 天领取奖励，部分需手动点击领取。",
+      "automation": "每日登录后到活动页逐个点击可领奖励；引擎无专门任务时由 agent 执行。",
+      "fallback": "agent 打开活动页→识别红点/可领取→点击→确认领取弹窗。"
+    },
+    {
+      "id": "collection_explore",
+      "label": "探索/留影/收集类（黯原寻迹、踏潮探历、留影收集）",
+      "match": ["寻迹", "留影", "探索", "踏潮", "收集", "寻物"],
+      "mechanism": "在新区域按线索找点位、拍照或采集，按收集数量分档领奖。",
+      "automation": "路线不固定，依赖地图坐标与线索，引擎无通用任务；由 agent 读线索+地图传送+逐点处理。",
+      "fallback": "标记为「需 agent 交互」：先读活动说明与线索文本，再规划传送点。"
+    },
+    {
+      "id": "endgame",
+      "label": "终局挑战（终焉矩阵/全息战略/虚域危局）",
+      "match": ["终焉矩阵", "全息战略", "虚域危局", "深塔", "矩阵"],
+      "mechanism": "周期性高难挑战，按周期结算奖励，需要成熟配队与练度；部分周期结束后关闭。",
+      "automation": "AutoCombatTask 可接管战斗，但配队/入场由玩家决定；默认只在日常完成后提示，不自动进场。",
+      "fallback": "提示玩家手动处理，并标注截止时间。"
+    },
+    {
+      "id": "shop_exchange",
+      "label": "活动商店兑换",
+      "match": ["兑换", "商店", "海市", "邮币"],
+      "mechanism": "用活动代币兑换道具，有库存上限与优先兑换建议。",
+      "automation": "默认只读，不自动花费；由 agent 列出可兑换项与代价，等玩家确认。",
+      "fallback": "手动。"
+    }
+  ]
+}
