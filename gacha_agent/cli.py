@@ -170,6 +170,85 @@ def cmd_history(args: argparse.Namespace) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- 自研 Eyes 管线
+def _eyes(args: argparse.Namespace):
+    from .see import Eyes
+
+    cfg = Config.load(args.root)
+    eyes = Eyes(cfg).ready()
+    if args.focus:
+        eyes.focus_game(args.focus)
+    return eyes
+
+
+def cmd_see(args: argparse.Namespace) -> int:
+    from .see import fmt
+
+    eyes = _eyes(args)
+    region = [int(v) for v in args.region.split(",")] if args.region else None
+    view = eyes.see(region)
+    if args.json:
+        _print_json(view)
+    else:
+        print(f"shot: {view['path']}")
+        print(fmt(view["blocks"]))
+    return 0
+
+
+def cmd_click(args: argparse.Namespace) -> int:
+    eyes = _eyes(args)
+    if args.text:
+        hit = eyes.click_text(args.text, exact=args.exact, after=args.after)
+        _print_json({"clicked": hit})
+        return 0 if hit else 1
+    if args.x is None or args.y is None:
+        _print_json({"error": "需要 --x/--y 或 --text"})
+        return 2
+    _print_json(eyes.click(args.x, args.y, button="right" if args.right else "left", clicks=2 if args.double else 1))
+    if args.after:
+        import time as _t
+
+        _t.sleep(args.after)
+    return 0
+
+
+def cmd_key(args: argparse.Namespace) -> int:
+    eyes = _eyes(args)
+    if args.hold > 0:
+        eyes.hold(args.keys, args.hold)
+    else:
+        eyes.key(args.keys, after=args.after)
+    _print_json({"ok": True, "keys": args.keys})
+    return 0
+
+
+def cmd_type(args: argparse.Namespace) -> int:
+    eyes = _eyes(args)
+    eyes.ready()
+    eyes.desk.type_text(args.text)
+    _print_json({"ok": True})
+    return 0
+
+
+def cmd_wuwa_daily(args: argparse.Namespace) -> int:
+    from .wuwa_daily import WuwaDaily
+
+    eyes = _eyes(args)
+    daily = WuwaDaily(eyes)
+    report = daily.run_daily()
+    _print_json(report)
+    return 0
+
+
+def cmd_wuwa_state(args: argparse.Namespace) -> int:
+    from .wuwa_guide import classify
+
+    eyes = _eyes(args)
+    blocks = eyes.see()["blocks"]
+    _print_json({"state": classify(blocks)})
+    return 0
+
+
 # --------------------------------------------------------------------------- 解析器
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gacha-agent", description="Agent 驱动的鸣潮/绝区零日常与活动自动化编排层")
@@ -224,6 +303,44 @@ def build_parser() -> argparse.ArgumentParser:
     h = sub.add_parser("history", help="查看某日执行记录")
     h.add_argument("--date", default=None)
     h.set_defaults(func=cmd_history)
+
+    # ---- 自研 Eyes 管线（高权限键鼠 + 独立 OCR）----
+    see = sub.add_parser("see", help="截图并用独立 OCR 识别当前桌面文字（含坐标）")
+    see.add_argument("--region", default=None, help="x,y,w,h 只识别该区域")
+    see.add_argument("--json", action="store_true")
+    see.add_argument("--focus", default=None, help="先聚焦标题含该词的窗口，如 鸣潮")
+    see.set_defaults(func=cmd_see)
+
+    clk = sub.add_parser("click", help="点击坐标或点击识别到的文字")
+    clk.add_argument("--x", type=int, default=None)
+    clk.add_argument("--y", type=int, default=None)
+    clk.add_argument("--text", default=None, help="点击包含该文字的元素中心")
+    clk.add_argument("--exact", action="store_true")
+    clk.add_argument("--after", type=float, default=0.8)
+    clk.add_argument("--double", action="store_true", help="双击")
+    clk.add_argument("--right", action="store_true", help="右键")
+    clk.add_argument("--focus", default=None)
+    clk.set_defaults(func=cmd_click)
+
+    k = sub.add_parser("key", help="发送按键，如 esc / f2 / ctrl+a；--hold 为按住秒数")
+    k.add_argument("keys")
+    k.add_argument("--after", type=float, default=0.6)
+    k.add_argument("--hold", type=float, default=0.0)
+    k.add_argument("--focus", default=None)
+    k.set_defaults(func=cmd_key)
+
+    ty = sub.add_parser("type", help="输入文本（Unicode）")
+    ty.add_argument("text")
+    ty.add_argument("--focus", default=None)
+    ty.set_defaults(func=cmd_type)
+
+    wd = sub.add_parser("wuwa-daily", help="鸣潮日常：索拉指南活跃度读取 + 领取奖励 + 宝箱（自研 Eyes 流程）")
+    wd.add_argument("--focus", default="鸣潮")
+    wd.set_defaults(func=cmd_wuwa_daily)
+
+    ws = sub.add_parser("wuwa-state", help="识别鸣潮当前画面状态")
+    ws.add_argument("--focus", default="鸣潮")
+    ws.set_defaults(func=cmd_wuwa_state)
     return p
 
 

@@ -123,12 +123,70 @@ def _tool_specs() -> list[dict[str, Any]]:
                 "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"}},
             },
         },
+        {
+            "name": "gacha_see",
+            "description": "看：截取桌面（高权限）并用独立 OCR 识别中文文字与坐标。返回 observation_id（观察信封），后续动作必须带它。可选 focus 先聚焦标题含该词的窗口（如 鸣潮）。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "focus": {"type": "string", "description": "窗口标题关键词"},
+                    "region": {"type": "array", "items": {"type": "integer"}, "description": "[x,y,w,h] 只识别该区域"},
+                },
+            },
+        },
+        {
+            "name": "gacha_do",
+            "description": "做：基于最近一次 gacha_see 的 observation_id 执行一个真实键鼠动作（click/key/type/drag/scroll），动作后返回画面差分 verdict（changed/unchanged/uncertain）。信封过期会被拒绝；带破坏性关键词的动作需要 confirm=true；检测到用户移动鼠标接管会暂停。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "observation_id": {"type": "integer"},
+                    "action": {"type": "string", "enum": ["click", "key", "type", "drag", "scroll", "move"]},
+                    "x": {"type": "integer"},
+                    "y": {"type": "integer"},
+                    "keys": {"type": "string", "description": "key 动作的键名，如 esc / f2 / ctrl+a"},
+                    "text": {"type": "string", "description": "type 动作的文本"},
+                    "x2": {"type": "integer"},
+                    "y2": {"type": "integer"},
+                    "notches": {"type": "integer"},
+                    "label": {"type": "string", "description": "动作语义标签（用于破坏性判断，如 购买）"},
+                    "confirm": {"type": "boolean", "description": "破坏性动作的显式确认"},
+                    "after": {"type": "number", "description": "动作后等待秒数，默认 0.6"},
+                },
+                "required": ["observation_id", "action"],
+            },
+        },
+        {
+            "name": "gacha_wuwa_daily",
+            "description": "鸣潮日常（自研 Eyes 管线，不依赖 ok-ww）：从当前画面回到大世界 → 打开索拉指南活跃行迹 → 解析任务行与活跃度 → 领取可领奖励与宝箱 → 返回大世界，返回结构化报告。",
+            "inputSchema": {"type": "object", "properties": {}},
+        },
+        {
+            "name": "gacha_guard",
+            "description": "动作守卫状态：running/paused/stopped、最近动作的 verdict 记录；action=resume 恢复、action=stop 停止。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"action": {"type": "string", "enum": ["status", "resume", "stop"]}},
+            },
+        },
     ]
 
 
 class GachaMcpServer:
     def __init__(self, cfg: Config | None = None) -> None:
         self.cfg = cfg or Config.load()
+        self._eyes = None
+        self._guard = None
+
+    def _eyes_guard(self):
+        from .guard import ActionGuard
+        from .see import Eyes
+
+        if self._eyes is None:
+            self._eyes = Eyes(self.cfg).ready()
+        if self._guard is None:
+            self._guard = ActionGuard(self._eyes)
+        return self._eyes, self._guard
 
     # ------------------------------------------------------------------ 工具实现
     def call(self, name: str, args: dict[str, Any]) -> Any:
@@ -213,6 +271,59 @@ class GachaMcpServer:
             return out
         if name == "gacha_history":
             return StateStore(cfg.state_dir).day_summary(args.get("date"))
+        if name == "gacha_see":
+            eyes, guard = self._eyes_guard()
+            if args.get("focus"):
+                eyes.focus_game(args["focus"])
+            region = args.get("region")
+            if region:
+                view = eyes.see(region)
+                return {"path": view["path"], "blocks": view["blocks"]}
+            obs = guard.observe()
+            return {"observation_id": obs["observation_id"], "path": obs["path"],
+                    "width": obs["width"], "height": obs["height"], "blocks": obs["blocks"]}
+        if name == "gacha_do":
+            eyes, guard = self._eyes_guard()
+            action = args.get("action")
+            env = args.get("observation_id")
+            confirm = bool(args.get("confirm"))
+            label = str(args.get("label", ""))
+            after = float(args.get("after", 0.6))
+            if action == "click":
+                return guard.click(int(args["x"]), int(args["y"]), env, confirm=confirm, label=label, after=after)
+            if action == "key":
+                return guard.key(str(args["keys"]), env, confirm=confirm, label=label, after=after)
+            if action == "move":
+                guard._require(env)
+                eyes.desk.move(int(args["x"]), int(args["y"]))
+                return guard._verify(env, label or "move")
+            if action == "drag":
+                guard._require(env)
+                eyes.desk.drag(int(args["x"]), int(args["y"]), int(args["x2"]), int(args["y2"]))
+                return guard._verify(env, label or "drag")
+            if action == "scroll":
+                guard._require(env)
+                eyes.desk.scroll(int(args["x"]), int(args["y"]), int(args.get("notches", 3)))
+                return guard._verify(env, label or "scroll")
+            if action == "type":
+                guard._require(env)
+                eyes.desk.type_text(str(args.get("text", "")))
+                return guard._verify(env, label or "type")
+            raise ValueError(f"未知动作：{action}")
+        if name == "gacha_wuwa_daily":
+            from .wuwa_daily import WuwaDaily
+
+            eyes, _guard = self._eyes_guard()
+            eyes.focus_game("鸣潮")
+            return WuwaDaily(eyes).run_daily()
+        if name == "gacha_guard":
+            eyes, guard = self._eyes_guard()
+            act = args.get("action", "status")
+            if act == "resume":
+                guard.resume()
+            elif act == "stop":
+                guard.stop()
+            return guard.status()
         raise KeyError(name)
 
     # ------------------------------------------------------------------ JSON-RPC
